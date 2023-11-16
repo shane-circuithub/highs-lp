@@ -39,10 +39,6 @@ runContT act = MC.runContT act return
 
 
 
-false, true :: HighsInt
-false = toEnum $ fromEnum False
-true  = toEnum $ fromEnum True
-
 positiveInfinity, negativeInfinity :: CDouble
 positiveInfinity =  1/0
 negativeInfinity = -1/0

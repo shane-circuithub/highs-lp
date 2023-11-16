@@ -10,10 +10,11 @@ import Foreign.Ptr (Ptr)
 
 import Data.Int (Int32)
 
+import Prelude hiding (Bool)
+
 
 type CDouble = C.CDouble
 type CInt = C.CInt
-type CBool = C.CBool
 
 
 #include "interfaces/highs_c_api.h"
@@ -182,8 +183,14 @@ foreign import ccall "Highs_writeModel"
    writeModel :: Ptr Highs -> CString -> IO HighsInt
 
 
+newtype Bool = Bool HighsInt
+
+false, true :: Bool
+false = Bool 0
+true  = Bool 1
+
 foreign import ccall "Highs_setBoolOptionValue"
-   setBoolOptionValue :: Ptr Highs -> CString -> HighsInt -> IO HighsInt
+   setBoolOptionValue :: Ptr Highs -> CString -> Bool -> IO HighsInt
 
 foreign import ccall "Highs_setIntOptionValue"
    setIntOptionValue :: Ptr Highs -> CString -> HighsInt -> IO HighsInt
