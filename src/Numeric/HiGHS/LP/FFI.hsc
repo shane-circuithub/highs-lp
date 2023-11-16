@@ -161,9 +161,29 @@ foreign import ccall "Highs_passLp"
       CDouble -> Ptr CDouble ->
       Ptr CDouble -> Ptr CDouble ->
       Ptr CDouble -> Ptr CDouble ->
-      Ptr HighsInt -> Ptr HighsInt ->
-      Ptr CDouble ->
-      IO Status
+      Ptr HighsInt -> Ptr HighsInt -> Ptr CDouble ->
+      IO Bool
+
+foreign import ccall "Highs_getSolution"
+   getSolution ::
+      Ptr Highs ->
+      Ptr CDouble -> Ptr CDouble ->
+      Ptr CDouble -> Ptr CDouble ->
+      IO Bool
+
+foreign import ccall "Highs_getBasis"
+   getBasis ::
+      Ptr Highs ->
+      Ptr BasisStatus ->
+      Ptr BasisStatus ->
+      IO Bool
+
+foreign import ccall "Highs_getModelStatus"
+   getModelStatus :: Ptr Highs -> IO ModelStatus
+
+foreign import ccall "Highs_getObjectiveValue"
+   getObjectiveValue :: Ptr Highs -> IO CDouble
+
 
 foreign import ccall "Highs_addRows"
    addRows ::

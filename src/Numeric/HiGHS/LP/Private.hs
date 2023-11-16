@@ -107,6 +107,15 @@ objectiveSense dir =
       Maximize -> Highs.objSenseMaximize
 
 
+newtype Method = Method {deMethod :: String}
+   deriving (Show)
+
+simplex, choose, ipm :: Method
+simplex = Method "simplex"
+choose = Method "choose"
+ipm = Method "ipm"
+
+
 type Result sh = (Highs.ModelStatus, Maybe (Array sh Double))
 
 examineStatus :: (Shape.C sh) =>
