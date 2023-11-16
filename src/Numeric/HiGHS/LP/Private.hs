@@ -1,0 +1,123 @@
+{-# LANGUAGE TypeFamilies #-}
+{-# LANGUAGE TypeOperators #-}
+module Numeric.HiGHS.LP.Private where
+
+import qualified Numeric.HiGHS.LP.FFI as Highs
+import Numeric.HiGHS.LP.FFI (HighsInt)
+import Numeric.LinearProgramming.Common
+         (Term(..), Bound(..), Inequality(Inequality),
+          Bounds, Constraints, Direction(..))
+
+import qualified Data.Array.Comfort.Boxed as BoxedArray
+import qualified Data.Array.Comfort.Storable.Unchecked.Monadic as ArrayMonadic
+import qualified Data.Array.Comfort.Storable.Unchecked as ArrayUnchecked
+import qualified Data.Array.Comfort.Storable as Array
+import qualified Data.Array.Comfort.Shape as Shape
+import qualified Data.Traversable as Trav
+import Data.Array.Comfort.Storable (Array)
+import Data.Foldable (for_)
+import Data.Tuple.HT (mapPair)
+
+import qualified Control.Monad.Trans.Cont as MC
+import qualified Control.Applicative.HT as AppHT
+import qualified Control.Functor.HT as FuncHT
+import Control.Monad (guard)
+
+import Foreign.Storable (pokeElemOff, peekElemOff)
+import Foreign.ForeignPtr (withForeignPtr)
+import Foreign.Ptr (Ptr)
+import Foreign.C.Types (CDouble)
+
+
+
+withBuffer :: Array sh a -> MC.ContT r IO (Ptr a)
+withBuffer arr =
+   MC.ContT $ withForeignPtr (ArrayUnchecked.buffer arr)
+
+runContT :: MC.ContT a IO a -> IO a
+runContT act = MC.runContT act return
+
+
+
+false, true :: HighsInt
+false = toEnum $ fromEnum False
+true  = toEnum $ fromEnum True
+
+positiveInfinity, negativeInfinity :: CDouble
+positiveInfinity =  1/0
+negativeInfinity = -1/0
+
+prepareBounds :: Inequality a -> (a, (CDouble, CDouble))
+prepareBounds (Inequality x bnd) =
+   (,) x $
+   case bnd of
+      LessEqual up    -> (negativeInfinity, realToFrac up)
+      GreaterEqual lo -> (realToFrac lo,    positiveInfinity)
+      Between lo up   -> (realToFrac lo,    realToFrac up)
+      Equal y         -> (realToFrac y,     realToFrac y)
+      Free            -> (negativeInfinity, positiveInfinity)
+
+prepareColumnBoundsArrays ::
+   (Shape.Indexed sh, Shape.Index sh ~ ix) =>
+   sh -> Bounds ix -> (Array sh CDouble, Array sh CDouble)
+prepareColumnBoundsArrays shape =
+   mapPair (Array.fromBoxed, Array.fromBoxed) .
+   FuncHT.unzip .
+   BoxedArray.fromAssociations (0, positiveInfinity) shape .
+   map prepareBounds
+
+
+type ShapeInt = Shape.ZeroBased Int
+
+prepareRowBoundsArrays ::
+   Bounds ix -> (Array ShapeInt CDouble, Array ShapeInt CDouble)
+prepareRowBoundsArrays constrs =
+   let shape = Shape.ZeroBased $ length constrs in
+   mapPair (Array.fromList shape, Array.fromList shape) $
+   unzip $ map (snd . prepareBounds) constrs
+
+storeBounds ::
+   (Array sh CDouble, Array sh CDouble) ->
+   MC.ContT r IO (Ptr CDouble, Ptr CDouble)
+storeBounds = AppHT.mapPair (withBuffer, withBuffer)
+
+
+storeConstraints ::
+   (Shape.Indexed sh, Shape.Index sh ~ ix) =>
+   sh -> Constraints Double ix ->
+   MC.ContT r IO (ShapeInt, Ptr CDouble, Ptr HighsInt, Ptr HighsInt)
+storeConstraints shape constrs = do
+   let rowStarts =
+         Array.vectorFromList $ scanl (+) 0 $
+         map (\(Inequality terms _bnd) -> fromIntegral $ length terms)
+            constrs
+   startPtr <- withBuffer rowStarts
+   let shapeOffset = Shape.offset shape
+   let coefficients = concatMap (\(Inequality terms _bnd) -> terms) constrs
+   let coefficientArr =
+         Array.vectorFromList $
+         map (\(Term _ ix) -> fromIntegral $ shapeOffset ix) coefficients
+   indexPtr <- withBuffer coefficientArr
+   coefficientsPtr <-
+      withBuffer $ Array.vectorFromList $
+      map (\(Term c _) -> realToFrac c) coefficients
+   return (Array.shape coefficientArr, coefficientsPtr, indexPtr, startPtr)
+
+
+objectiveSense :: Direction -> Highs.ObjSense
+objectiveSense dir =
+   case dir of
+      Minimize -> Highs.objSenseMinimize
+      Maximize -> Highs.objSenseMaximize
+
+
+type Result sh = (Highs.ModelStatus, Maybe (Array sh Double))
+
+examineStatus :: (Shape.C sh) =>
+   sh -> Ptr CDouble -> Highs.Status -> Highs.ModelStatus -> IO (Result sh)
+examineStatus shape colValuePtr status modelStatus =
+   fmap ((,) modelStatus) $
+   Trav.for (guard (status /= Highs.statusError)) $ \() ->
+      ArrayMonadic.unsafeCreateWithSize shape $ \size arrPtr ->
+         for_ (take size [0..]) $ \k ->
+            pokeElemOff arrPtr k . realToFrac =<< peekElemOff colValuePtr k
