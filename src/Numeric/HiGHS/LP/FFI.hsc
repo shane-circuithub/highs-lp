@@ -220,13 +220,13 @@ false = Bool 0
 true  = Bool 1
 
 foreign import ccall "Highs_setBoolOptionValue"
-   setBoolOptionValue :: Ptr Highs -> CString -> Bool -> IO HighsInt
+   setBoolOptionValue :: Ptr Highs -> CString -> Bool -> IO Status
 
 foreign import ccall "Highs_setIntOptionValue"
-   setIntOptionValue :: Ptr Highs -> CString -> HighsInt -> IO HighsInt
+   setIntOptionValue :: Ptr Highs -> CString -> HighsInt -> IO Status
 
 foreign import ccall "Highs_setDoubleOptionValue"
-   setDoubleOptionValue :: Ptr Highs -> CString -> CDouble -> IO HighsInt
+   setDoubleOptionValue :: Ptr Highs -> CString -> CDouble -> IO Status
 
 foreign import ccall "Highs_setStringOptionValue"
-   setStringOptionValue :: Ptr Highs -> CString -> CString -> IO HighsInt
+   setStringOptionValue :: Ptr Highs -> CString -> CString -> IO Status

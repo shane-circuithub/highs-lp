@@ -21,9 +21,8 @@ import Data.Tuple.HT (mapPair)
 import qualified Control.Monad.Trans.Cont as MC
 import qualified Control.Applicative.HT as AppHT
 import qualified Control.Functor.HT as FuncHT
-import Control.Monad (guard)
+import Control.Monad (guard, when)
 import Control.Applicative (liftA2)
-import Control.Functor.HT (void)
 
 import Foreign.Marshal.Array (allocaArray)
 import Foreign.Storable (pokeElemOff, peekElemOff)
@@ -119,10 +118,15 @@ simplex = Method "simplex"
 choose = Method "choose"
 ipm = Method "ipm"
 
-setMethod :: Ptr Highs -> Method -> IO HighsInt
+setMethod :: Ptr Highs -> Method -> IO Highs.Status
 setMethod model (Method method) =
    withCString "solver" $ \optName ->
    withCString method $ Highs.setStringOptionValue model optName
+
+checkStatus :: IO Highs.Status -> IO ()
+checkStatus act = do
+   status <- act
+   when (status == Highs.statusError) $ fail "Highs function failed"
 
 
 type Result sh = (Highs.ModelStatus, Maybe (Double, Array sh Double))
@@ -141,7 +145,7 @@ examineStatus shape numRows model status =
       allocaArray numRows $ \rowValuePtr ->
       allocaArray numRows $ \rowDualPtr  -> do
 
-      void $
+      checkStatus $
          Highs.getSolution model colValuePtr colDualPtr rowValuePtr rowDualPtr
 
       for_ (take numCols [0..]) $ \k ->

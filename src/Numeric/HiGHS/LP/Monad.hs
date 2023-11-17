@@ -20,7 +20,7 @@ import qualified Numeric.HiGHS.LP.Debug as Debug
 import qualified Numeric.HiGHS.LP.Private as Priv
 import Numeric.HiGHS.LP.FFI (Highs)
 import Numeric.HiGHS.LP.Private
-         (Method, Result, runContT, withBuffer,
+         (Method, Result, checkStatus, runContT, withBuffer,
           storeBounds, prepareRowBoundsArrays, prepareColumnBoundsArrays,
           storeConstraints, setMethod, objectiveSense, examineStatus)
 
@@ -34,7 +34,6 @@ import qualified Control.Monad.Trans.Cont as MC
 import qualified Control.Monad.Trans.Reader as MR
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad (when)
-import Control.Functor.HT (void)
 import Control.Exception (bracket)
 
 import System.IO.Unsafe (unsafePerformIO)
@@ -172,7 +171,7 @@ run shape bounds (Cons act) =
       let emptyDoublePtr = objPtr
       (collbPtr,colubPtr) <-
          storeBounds $ prepareColumnBoundsArrays shape bounds
-      void $ liftIO $ Highs.passLp model
+      liftIO $ checkStatus $ Highs.passLp model
          (fromIntegral numCols)
          0
          0
@@ -254,16 +253,16 @@ solve method constrs (dir,obj) = Cons $ do
       (rowlbPtr,rowubPtr) <- storeBounds $ prepareRowBoundsArrays constrs
       objPtr <- withBuffer $ Array.map realToFrac obj
       liftIO $ do
-         void $ Highs.addRows model (fromIntegral numRows)
+         checkStatus $ Highs.addRows model (fromIntegral numRows)
             rowlbPtr rowubPtr
             (fromIntegral $ Shape.size coefficientsShape)
             startPtr indexPtr coefficientsPtr
          let numCols = Shape.size shape
-         when (numCols>0) $ void $
+         when (numCols>0) $ checkStatus $
             Highs.changeColsCostByRange model
                0 (fromIntegral numCols - 1) objPtr
 
    liftIO $ do
-      void $ setMethod model method
-      void $ Highs.changeObjectiveSense model $ objectiveSense dir
+      checkStatus $ setMethod model method
+      checkStatus $ Highs.changeObjectiveSense model $ objectiveSense dir
       examineStatus shape numRows model =<< Highs.run model

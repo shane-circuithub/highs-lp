@@ -16,7 +16,7 @@ import qualified Numeric.HiGHS.LP.FFI as Highs
 import qualified Numeric.HiGHS.LP.Debug as Debug
 import qualified Numeric.HiGHS.LP.Private as Priv
 import Numeric.HiGHS.LP.Private
-         (Method, Result, runContT, withBuffer,
+         (Method, Result, checkStatus, runContT, withBuffer,
           storeBounds, prepareRowBoundsArrays, prepareColumnBoundsArrays,
           objectiveSense, setMethod, storeConstraints, examineStatus)
 
@@ -28,7 +28,6 @@ import qualified Data.Array.Comfort.Storable as Array
 import qualified Data.Array.Comfort.Shape as Shape
 
 import Control.Monad.IO.Class (liftIO)
-import Control.Monad (void)
 import Control.Exception (bracket)
 
 import System.IO.Unsafe (unsafePerformIO)
@@ -187,8 +186,8 @@ solve method bounds constrs (dir,obj) =
 
    liftIO $ bracket Highs.create Highs.destroy $ \model -> do
       Debug.initLog model
-      void $ setMethod model method
-      void $ Highs.passLp model
+      checkStatus $ setMethod model method
+      checkStatus $ Highs.passLp model
          (fromIntegral numCols)
          (fromIntegral numRows)
          (fromIntegral $ Shape.size coefficientsShape)
