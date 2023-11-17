@@ -43,6 +43,7 @@ import Foreign.C.String (withCString)
 >>>
 >>> import qualified Data.Array.Comfort.Storable as Array
 >>> import qualified Data.Array.Comfort.Shape as Shape
+>>> import Data.Tuple.HT (mapSnd)
 >>>
 >>> import qualified Test.QuickCheck as QC
 >>> import Test.QuickCheck ((===), (.&&.), (.||.))
@@ -71,60 +72,53 @@ import Foreign.C.String (withCString)
 >>> :{
    case Shape.indexTupleFromShape tripletShape of
       (x,y,z) ->
-         fmap Array.toTuple $ snd $
+         fmap (mapSnd Array.toTuple) $ snd $
          LP.solve LP.simplex []
             [[2.*x, 1.*y] <=. 10, [1.*y, (5::Double).*z] <=. 20]
             (LP.Maximize, Array.fromTuple (4,-3,2) :: Array.Array TripletShape Double)
 :}
-Just (5.0,0.0,4.0)
+Just (28.0,(5.0,0.0,4.0))
 
 >>> :{
    case Shape.indexTupleFromShape tripletShape of
       (x,y,z) ->
-         fmap Array.toTuple $ snd $
+         fmap (mapSnd Array.toTuple) $ snd $
          LP.solve LP.choose [y >=<. (-12,12)]
             [[1.*x, (-1).*y] <=. 10, [(-1).*y, (1::Double).*z] <=. 20]
             (LP.Maximize, Array.fromTuple (4,-3,2) :: Array.Array TripletShape Double)
 :}
-Just (22.0,12.0,32.0)
+Just (116.0,(22.0,12.0,32.0))
 
 prop> :{
    forAllMethod $ \method
       (QC.Positive posWeight) (QC.Positive negWeight) target ->
    case Shape.indexTupleFromShape pairShape of
       (pos,neg) ->
-         let obj :: Array.Array PairShape Double
-             obj = Array.fromTuple (posWeight,negWeight) in
-         case snd $ LP.solve method []
+         case fmap (mapSnd Array.toTuple) $ snd $ LP.solve method []
                   [[1.*pos, (-1::Double).*neg] ==. target]
-                  (LP.Minimize, obj) of
+                  (LP.Minimize,
+                   Array.fromTuple (posWeight,negWeight)
+                     :: Array.Array PairShape Double) of
             Nothing -> QC.property False
-            Just sol ->
-               let absol = TestLP.scalarProduct obj sol in
-               case Array.toTuple sol of
-                  (posResult,negResult) ->
-                     QC.property (absol>=0)
-                     .&&.
-                     (posResult === 0 .||. negResult === 0)
+            Just (absol,(posResult,negResult)) ->
+               QC.property (absol>=0)
+               .&&.
+               (posResult === 0 .||. negResult === 0)
 :}
 prop> :{
    forAllMethod $ \method target ->
    case Shape.indexTupleFromShape pairShape of
       (pos,neg) ->
-         let obj :: Array.Array PairShape Double
-             obj = Array.fromTuple (1,1) in
-         case snd $ LP.solve method []
+         case fmap (mapSnd Array.toTuple) $ snd $ LP.solve method []
                   [[1.*pos, (-1::Double).*neg] ==. target]
-                  (LP.Minimize, obj) of
+                  (LP.Minimize, Array.fromTuple (1,1)
+                     :: Array.Array PairShape Double) of
             Nothing -> QC.property False
-            Just sol ->
-               let absol = TestLP.scalarProduct obj sol in
-               case Array.toTuple sol of
-                  (posResult,negResult) ->
-                     QC.counterexample (show(absol,(posResult,negResult))) $
-                     QC.property (approxReal 0.001 absol (abs target))
-                     .&&.
-                     (posResult === 0 .||. negResult === 0)
+            Just (absol,(posResult,negResult)) ->
+               QC.counterexample (show(absol,(posResult,negResult))) $
+               QC.property (approxReal 0.001 absol (abs target))
+               .&&.
+               (posResult === 0 .||. negResult === 0)
 :}
 
 prop> :{
@@ -143,7 +137,7 @@ prop> :{
    QC.forAll (TestLP.genObjective origin) $ \(dir,obj) ->
    case snd $ LP.solve method bounds constrs (dir,obj) of
       Nothing -> QC.property False
-      Just sol -> TestLP.checkFeasibility 0.1 bounds constrs sol
+      Just (_,sol) -> TestLP.checkFeasibility 0.1 bounds constrs sol
 :}
 prop> :{
    forAllMethod $ \method ->
@@ -152,7 +146,7 @@ prop> :{
    QC.forAll (TestLP.genObjective origin) $ \(dir,obj) ->
    case snd $ LP.solve method bounds constrs (dir,obj) of
       Nothing -> QC.property False
-      Just sol ->
+      Just (_,sol) ->
          QC.forAll (QC.choose (0,1)) $ \lambda ->
          TestLP.checkFeasibility 0.1 bounds constrs $
          TestLP.affineCombination lambda sol (Array.map fromIntegral origin)
@@ -164,8 +158,7 @@ prop> :{
    QC.forAll (TestLP.genObjective origin) $ \(dir,obj) ->
    case snd $ LP.solve method bounds constrs (dir,obj) of
       Nothing -> QC.property False
-      Just sol ->
-         let opt = TestLP.scalarProduct obj sol in
+      Just (opt,sol) ->
          QC.forAll (QC.choose (0,1)) $ \lambda ->
             let val = TestLP.scalarProduct obj $
                         TestLP.affineCombination lambda sol (Array.map fromIntegral origin)

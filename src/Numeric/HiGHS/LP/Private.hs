@@ -119,13 +119,16 @@ choose = Method "choose"
 ipm = Method "ipm"
 
 
-type Result sh = (Highs.ModelStatus, Maybe (Array sh Double))
+type Result sh = (Highs.ModelStatus, Maybe (Double, Array sh Double))
 
 examineStatus :: (Shape.C sh) =>
    sh -> Int -> Ptr Highs -> Highs.Status -> IO (Result sh)
 examineStatus shape numRows model status =
    liftA2 (,) (Highs.getModelStatus model) $
    Trav.for (guard (status /= Highs.statusError)) $ \() ->
+
+      liftA2 (,) (fmap realToFrac $ Highs.getObjectiveValue model) $
+
       ArrayMonadic.unsafeCreateWithSize shape $ \numCols arrPtr ->
       allocaArray numCols $ \colValuePtr ->
       allocaArray numCols $ \colDualPtr  ->
