@@ -162,21 +162,21 @@ foreign import ccall "Highs_passLp"
       Ptr CDouble -> Ptr CDouble ->
       Ptr CDouble -> Ptr CDouble ->
       Ptr HighsInt -> Ptr HighsInt -> Ptr CDouble ->
-      IO Bool
+      IO Status
 
 foreign import ccall "Highs_getSolution"
    getSolution ::
       Ptr Highs ->
       Ptr CDouble -> Ptr CDouble ->
       Ptr CDouble -> Ptr CDouble ->
-      IO Bool
+      IO Status
 
 foreign import ccall "Highs_getBasis"
    getBasis ::
       Ptr Highs ->
       Ptr BasisStatus ->
       Ptr BasisStatus ->
-      IO Bool
+      IO Status
 
 foreign import ccall "Highs_getModelStatus"
    getModelStatus :: Ptr Highs -> IO ModelStatus
@@ -197,10 +197,10 @@ foreign import ccall "Highs_addRows"
 
 
 foreign import ccall "Highs_readModel"
-   readModel :: Ptr Highs -> CString -> IO HighsInt
+   readModel :: Ptr Highs -> CString -> IO Status
 
 foreign import ccall "Highs_writeModel"
-   writeModel :: Ptr Highs -> CString -> IO HighsInt
+   writeModel :: Ptr Highs -> CString -> IO Status
 
 
 newtype Bool = Bool HighsInt
