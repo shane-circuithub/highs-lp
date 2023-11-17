@@ -3,7 +3,7 @@
 module Numeric.HiGHS.LP.Private where
 
 import qualified Numeric.HiGHS.LP.FFI as Highs
-import Numeric.HiGHS.LP.FFI (HighsInt)
+import Numeric.HiGHS.LP.FFI (Highs, HighsInt)
 import Numeric.LinearProgramming.Common
          (Term(..), Bound(..), Inequality(Inequality),
           Bounds, Constraints, Direction(..))
@@ -22,7 +22,10 @@ import qualified Control.Monad.Trans.Cont as MC
 import qualified Control.Applicative.HT as AppHT
 import qualified Control.Functor.HT as FuncHT
 import Control.Monad (guard)
+import Control.Applicative (liftA2)
+import Control.Functor.HT (void)
 
+import Foreign.Marshal.Array (allocaArray)
 import Foreign.Storable (pokeElemOff, peekElemOff)
 import Foreign.ForeignPtr (withForeignPtr)
 import Foreign.Ptr (Ptr)
@@ -119,10 +122,18 @@ ipm = Method "ipm"
 type Result sh = (Highs.ModelStatus, Maybe (Array sh Double))
 
 examineStatus :: (Shape.C sh) =>
-   sh -> Ptr CDouble -> Highs.Status -> Highs.ModelStatus -> IO (Result sh)
-examineStatus shape colValuePtr status modelStatus =
-   fmap ((,) modelStatus) $
+   sh -> Int -> Ptr Highs -> Highs.Status -> IO (Result sh)
+examineStatus shape numRows model status =
+   liftA2 (,) (Highs.getModelStatus model) $
    Trav.for (guard (status /= Highs.statusError)) $ \() ->
-      ArrayMonadic.unsafeCreateWithSize shape $ \size arrPtr ->
-         for_ (take size [0..]) $ \k ->
-            pokeElemOff arrPtr k . realToFrac =<< peekElemOff colValuePtr k
+      ArrayMonadic.unsafeCreateWithSize shape $ \numCols arrPtr ->
+      allocaArray numCols $ \colValuePtr ->
+      allocaArray numCols $ \colDualPtr  ->
+      allocaArray numRows $ \rowValuePtr ->
+      allocaArray numRows $ \rowDualPtr  -> do
+
+      void $
+         Highs.getSolution model colValuePtr colDualPtr rowValuePtr rowDualPtr
+
+      for_ (take numCols [0..]) $ \k ->
+         pokeElemOff arrPtr k . realToFrac =<< peekElemOff colValuePtr k

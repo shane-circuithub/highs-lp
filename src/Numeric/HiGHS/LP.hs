@@ -27,14 +27,12 @@ import Numeric.LinearProgramming.Common
 import qualified Data.Array.Comfort.Storable as Array
 import qualified Data.Array.Comfort.Shape as Shape
 
-import qualified Control.Monad.Trans.Cont as MC
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad (void)
 import Control.Exception (bracket)
 
 import System.IO.Unsafe (unsafePerformIO)
 
-import Foreign.Marshal.Array (allocaArray)
 import Foreign.C.String (withCString)
 
 
@@ -186,11 +184,6 @@ solve (Method method) bounds constrs (dir,obj) =
    let numCols = Shape.size shape in
    let numRows = length constrs in
    runContT $ do
-   colValuePtr <-       MC.ContT $ allocaArray numCols
-   colDualPtr <-        MC.ContT $ allocaArray numCols
-   rowValuePtr <-       MC.ContT $ allocaArray numRows
-   rowDualPtr <-        MC.ContT $ allocaArray numRows
-
    objPtr <- withBuffer $ Array.map realToFrac obj
    (collbPtr,colubPtr) <-
       storeBounds $ prepareColumnBoundsArrays shape bounds
@@ -215,10 +208,4 @@ solve (Method method) bounds constrs (dir,obj) =
          rowlbPtr rowubPtr
          startPtr indexPtr coefficientsPtr
 
-      status <- Highs.run model
-      modelStatus <- Highs.getModelStatus model
-
-      void $
-         Highs.getSolution model colValuePtr colDualPtr rowValuePtr rowDualPtr
-
-      examineStatus shape colValuePtr status modelStatus
+      examineStatus shape numRows model =<< Highs.run model
