@@ -74,6 +74,7 @@ Library
     Hs-Source-Dirs: src/debug-off
   Exposed-Modules:
     Numeric.HiGHS.LP
+    Numeric.HiGHS.LP.Monad
   Other-Modules:
     Numeric.HiGHS.LP.FFI
     Numeric.HiGHS.LP.Private
@@ -102,3 +103,5 @@ Test-Suite highs-lp-test
   Main-Is: Main.hs
   Other-Modules:
     Test.Numeric.HiGHS.LP
+    Test.Numeric.HiGHS.LP.Monad
+    Test.Numeric.HiGHS.LP.Utility

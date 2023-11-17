@@ -9,4 +9,4 @@ run-test:	update-test
 
 update-test:
 	doctest-extract-0.1 -i src/ -o test/ --executable-main=Main.hs \
-	  Numeric.HiGHS.LP
+	  Numeric.HiGHS.LP Numeric.HiGHS.LP.Monad

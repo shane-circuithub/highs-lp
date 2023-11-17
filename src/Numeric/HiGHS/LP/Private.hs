@@ -29,6 +29,7 @@ import Foreign.Marshal.Array (allocaArray)
 import Foreign.Storable (pokeElemOff, peekElemOff)
 import Foreign.ForeignPtr (withForeignPtr)
 import Foreign.Ptr (Ptr)
+import Foreign.C.String (withCString)
 import Foreign.C.Types (CDouble)
 
 
@@ -117,6 +118,11 @@ simplex, choose, ipm :: Method
 simplex = Method "simplex"
 choose = Method "choose"
 ipm = Method "ipm"
+
+setMethod :: Ptr Highs -> Method -> IO HighsInt
+setMethod model (Method method) =
+   withCString "solver" $ \optName ->
+   withCString method $ Highs.setStringOptionValue model optName
 
 
 type Result sh = (Highs.ModelStatus, Maybe (Double, Array sh Double))

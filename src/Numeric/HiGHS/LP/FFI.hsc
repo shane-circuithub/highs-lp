@@ -195,6 +195,16 @@ foreign import ccall "Highs_addRows"
       Ptr CDouble ->
       IO Status
 
+foreign import ccall "Highs_changeObjectiveSense"
+   changeObjectiveSense :: Ptr Highs -> ObjSense -> IO Status
+
+foreign import ccall "Highs_changeObjectiveOffset"
+   changeObjectiveOffset :: Ptr Highs -> CDouble -> IO Status
+
+foreign import ccall "Highs_changeColsCostByRange"
+   changeColsCostByRange ::
+      Ptr Highs -> HighsInt -> HighsInt -> Ptr CDouble -> IO Status
+
 
 foreign import ccall "Highs_readModel"
    readModel :: Ptr Highs -> CString -> IO Status

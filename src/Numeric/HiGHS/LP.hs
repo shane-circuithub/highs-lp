@@ -16,9 +16,9 @@ import qualified Numeric.HiGHS.LP.FFI as Highs
 import qualified Numeric.HiGHS.LP.Debug as Debug
 import qualified Numeric.HiGHS.LP.Private as Priv
 import Numeric.HiGHS.LP.Private
-         (Method(Method), Result, runContT, withBuffer,
+         (Method, Result, runContT, withBuffer,
           storeBounds, prepareRowBoundsArrays, prepareColumnBoundsArrays,
-          objectiveSense, storeConstraints, examineStatus)
+          objectiveSense, setMethod, storeConstraints, examineStatus)
 
 import qualified Numeric.LinearProgramming.Common as LP
 import Numeric.LinearProgramming.Common
@@ -33,7 +33,6 @@ import Control.Exception (bracket)
 
 import System.IO.Unsafe (unsafePerformIO)
 
-import Foreign.C.String (withCString)
 
 
 {- $setup
@@ -171,11 +170,12 @@ solve ::
    (Shape.Indexed sh, Shape.Index sh ~ ix) =>
    Method -> Bounds ix -> Constraints Double ix ->
    (Direction, Objective sh) -> Result sh
-solve (Method method) bounds constrs (dir,obj) =
+solve method bounds constrs (dir,obj) =
    unsafePerformIO $
    let shape = Array.shape obj in
    let numCols = Shape.size shape in
    let numRows = length constrs in
+
    runContT $ do
    objPtr <- withBuffer $ Array.map realToFrac obj
    (collbPtr,colubPtr) <-
@@ -187,9 +187,7 @@ solve (Method method) bounds constrs (dir,obj) =
 
    liftIO $ bracket Highs.create Highs.destroy $ \model -> do
       Debug.initLog model
-      void $
-         withCString "solver" $ \optName ->
-         withCString method $ Highs.setStringOptionValue model optName
+      void $ setMethod model method
       void $ Highs.passLp model
          (fromIntegral numCols)
          (fromIntegral numRows)
