@@ -263,6 +263,6 @@ solve method constrs (dir,obj) = Cons $ do
                0 (fromIntegral numCols - 1) objPtr
 
    liftIO $ do
-      checkStatus $ setMethod model method
+      setMethod model method
       checkStatus $ Highs.changeObjectiveSense model $ objectiveSense dir
       examineStatus shape numRows model =<< Highs.run model

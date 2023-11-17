@@ -186,7 +186,7 @@ solve method bounds constrs (dir,obj) =
 
    liftIO $ bracket Highs.create Highs.destroy $ \model -> do
       Debug.initLog model
-      checkStatus $ setMethod model method
+      setMethod model method
       checkStatus $ Highs.passLp model
          (fromIntegral numCols)
          (fromIntegral numRows)

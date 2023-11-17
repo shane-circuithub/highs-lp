@@ -110,6 +110,30 @@ objectiveSense dir =
       Maximize -> Highs.objSenseMaximize
 
 
+setBoolOptionValue :: Ptr Highs -> String -> Highs.Bool -> IO ()
+setBoolOptionValue model key b =
+   checkStatus $ withCString key $ \cstr ->
+      Highs.setBoolOptionValue model cstr b
+
+setIntOptionValue :: Ptr Highs -> String -> HighsInt -> IO ()
+setIntOptionValue model key n =
+   checkStatus $ withCString key $ \cstr ->
+      Highs.setIntOptionValue model cstr n
+
+setDoubleOptionValue :: Ptr Highs -> String -> CDouble -> IO ()
+setDoubleOptionValue model key x =
+   checkStatus $ withCString key $ \cstr ->
+      Highs.setDoubleOptionValue model cstr x
+
+setStringOptionValue :: Ptr Highs -> String -> String -> IO ()
+setStringOptionValue model key value =
+   checkStatus $
+      withCString key $ \keyPtr ->
+      withCString value $ \valuePtr ->
+      Highs.setStringOptionValue model keyPtr valuePtr
+
+
+
 newtype Method = Method {deMethod :: String}
    deriving (Show)
 
@@ -118,10 +142,9 @@ simplex = Method "simplex"
 choose = Method "choose"
 ipm = Method "ipm"
 
-setMethod :: Ptr Highs -> Method -> IO Highs.Status
+setMethod :: Ptr Highs -> Method -> IO ()
 setMethod model (Method method) =
-   withCString "solver" $ \optName ->
-   withCString method $ Highs.setStringOptionValue model optName
+   setStringOptionValue model "solver" method
 
 checkStatus :: IO Highs.Status -> IO ()
 checkStatus act = do
