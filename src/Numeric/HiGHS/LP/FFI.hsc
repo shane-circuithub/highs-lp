@@ -185,6 +185,13 @@ foreign import ccall "Highs_getObjectiveValue"
    getObjectiveValue :: Ptr Highs -> IO CDouble
 
 
+foreign import ccall "Highs_getNumCol"
+   getNumCol :: Ptr highs -> IO HighsInt
+
+foreign import ccall "Highs_getNumRow"
+   getNumRow :: Ptr highs -> IO HighsInt
+
+
 foreign import ccall "Highs_addRows"
    addRows ::
       Ptr Highs ->

@@ -155,14 +155,15 @@ checkStatus act = do
 type Result sh = (Highs.ModelStatus, Maybe (Double, Array sh Double))
 
 examineStatus :: (Shape.C sh) =>
-   sh -> Int -> Ptr Highs -> Highs.Status -> IO (Result sh)
-examineStatus shape numRows model status =
+   sh -> Ptr Highs -> Highs.Status -> IO (Result sh)
+examineStatus shape model status =
    liftA2 (,) (Highs.getModelStatus model) $
    Trav.for (guard (status /= Highs.statusError)) $ \() ->
 
       liftA2 (,) (fmap realToFrac $ Highs.getObjectiveValue model) $
 
       ArrayMonadic.unsafeCreateWithSize shape $ \numCols arrPtr ->
+      (fmap fromIntegral (Highs.getNumRow model) >>= ) $ \numRows ->
       ForeignArray.alloca numCols $ \colValuePtr ->
       ForeignArray.alloca numCols $ \colDualPtr  ->
       ForeignArray.alloca numRows $ \rowValuePtr ->
