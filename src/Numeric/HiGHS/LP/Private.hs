@@ -24,7 +24,7 @@ import qualified Control.Functor.HT as FuncHT
 import Control.Monad (guard, when)
 import Control.Applicative (liftA2)
 
-import Foreign.Marshal.Array (allocaArray)
+import qualified Foreign.Marshal.Array.Guarded as ForeignArray
 import Foreign.Storable (pokeElemOff, peekElemOff)
 import Foreign.ForeignPtr (withForeignPtr)
 import Foreign.Ptr (Ptr)
@@ -163,10 +163,10 @@ examineStatus shape numRows model status =
       liftA2 (,) (fmap realToFrac $ Highs.getObjectiveValue model) $
 
       ArrayMonadic.unsafeCreateWithSize shape $ \numCols arrPtr ->
-      allocaArray numCols $ \colValuePtr ->
-      allocaArray numCols $ \colDualPtr  ->
-      allocaArray numRows $ \rowValuePtr ->
-      allocaArray numRows $ \rowDualPtr  -> do
+      ForeignArray.alloca numCols $ \colValuePtr ->
+      ForeignArray.alloca numCols $ \colDualPtr  ->
+      ForeignArray.alloca numRows $ \rowValuePtr ->
+      ForeignArray.alloca numRows $ \rowDualPtr  -> do
 
       checkStatus $
          Highs.getSolution model colValuePtr colDualPtr rowValuePtr rowDualPtr
