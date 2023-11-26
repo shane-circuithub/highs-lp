@@ -86,12 +86,18 @@ prepareConstraints ::
    sh -> Constraints Double ix ->
    (Array ShapeInt CDouble, Array ShapeInt HighsInt, Array ShapeInt HighsInt)
 prepareConstraints shape constrs =
-   let rowStarts =
+   let {-
+       Highs.passLp returns Warning when there are zero coefficients.
+       I think zero coefficients are reasonably ok.
+       -}
+       constrsNonZero = map (fmap (filter (\(Term c _x) -> c/=0))) constrs
+       rowStarts =
          Array.vectorFromList $ scanl (+) 0 $
          map (\(Inequality terms _bnd) -> fromIntegral $ length terms)
-            constrs
+            constrsNonZero
        shapeOffset = Shape.offset shape
-       coefficients = concatMap (\(Inequality terms _bnd) -> terms) constrs
+       coefficients =
+         concatMap (\(Inequality terms _bnd) -> terms) constrsNonZero
        indexArr =
          Array.vectorFromList $
          map (\(Term _ ix) -> fromIntegral $ shapeOffset ix) coefficients
