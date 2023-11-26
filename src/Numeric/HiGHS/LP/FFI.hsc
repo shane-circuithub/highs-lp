@@ -117,6 +117,16 @@ basisStatusUpper    = BasisStatus (#const kHighsBasisStatusUpper)
 basisStatusZero     = BasisStatus (#const kHighsBasisStatusZero)
 basisStatusNonbasic = BasisStatus (#const kHighsBasisStatusNonbasic)
 
+instance Show BasisStatus where
+   show (BasisStatus status) =
+      case status of
+         (#const kHighsBasisStatusLower)    -> "Highs.basisStatusLower"
+         (#const kHighsBasisStatusBasic)    -> "Highs.basisStatusBasic"
+         (#const kHighsBasisStatusUpper)    -> "Highs.basisStatusUpper"
+         (#const kHighsBasisStatusZero)     -> "Highs.basisStatusZero"
+         (#const kHighsBasisStatusNonbasic) -> "Highs.basisStatusNonbasic"
+         _ -> "(BasisStatus " ++ show status ++ ")"
+
 instance Storable BasisStatus where
    sizeOf = Store.sizeOf deBasisStatus
    alignment = Store.alignment deBasisStatus

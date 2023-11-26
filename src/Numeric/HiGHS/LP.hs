@@ -1,6 +1,7 @@
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE TypeOperators #-}
 module Numeric.HiGHS.LP (
+   -- * simple solver
    solve,
    LP.Direction(..),
    Term(..), (LP..*),
@@ -9,6 +10,12 @@ module Numeric.HiGHS.LP (
    Method, Priv.simplex, Priv.choose, Priv.ipm,
    LPEnum.ModelStatus,
    Result,
+
+   -- * solve with extra queries on the result
+   solveWith,
+   Query, Priv.getObjectiveValue,
+   Priv.getOptimalVector, Priv.getSolutionVectors,
+   Priv.getBasisStatus, Highs.BasisStatus,
    ) where
 
 -- ToDo: extend .* to functions of indices using a type class
@@ -17,7 +24,7 @@ import qualified Numeric.HiGHS.LP.FFI as Highs
 import qualified Numeric.HiGHS.LP.Debug as Debug
 import qualified Numeric.HiGHS.LP.Private as Priv
 import Numeric.HiGHS.LP.Private
-         (Method, Result, checkStatus, runContT, withBuffer,
+         (Method, Result, Query, checkStatus, runContT, withBuffer,
           storeBounds, prepareRowBoundsArrays, prepareColumnBoundsArrays,
           storeConstraints, prepareConstraints,
           setMethod, objectiveSense, examineStatus)
@@ -43,7 +50,9 @@ import System.IO.Unsafe (unsafePerformIO)
 >>>
 >>> import qualified Data.Array.Comfort.Storable as Array
 >>> import qualified Data.Array.Comfort.Shape as Shape
->>> import Data.Tuple.HT (mapSnd)
+>>> import Data.Tuple.HT (mapPair, mapSnd)
+>>>
+>>> import Control.Applicative (liftA2)
 >>>
 >>> import qualified Test.QuickCheck as QC
 >>> import Test.QuickCheck ((===), (.&&.), (.||.))
@@ -171,7 +180,38 @@ solve ::
    (Shape.Indexed sh, Shape.Index sh ~ ix) =>
    Method -> Bounds ix -> Constraints Double ix ->
    (Direction, Objective sh) -> Result sh
-solve method bounds constrs (dir,obj) =
+solve = solveWith Priv.getResult
+
+{- |
+>>> :{
+   case Shape.indexTupleFromShape tripletShape of
+      (x,y,z) ->
+         fmap (mapSnd (mapPair (Array.toTuple, Array.toList))) $ snd $
+         LP.solveWith
+            (liftA2 (,) LP.getObjectiveValue LP.getBasisStatus)
+            LP.simplex []
+            [[2.*x, 1.*y] <=. 10, [1.*y, (5::Double).*z] <=. 20]
+            (LP.Maximize, Array.fromTuple (4,-3,2) :: Array.Array TripletShape Double)
+:}
+Just (28.0,((Highs.basisStatusBasic,Highs.basisStatusLower,Highs.basisStatusBasic),[Highs.basisStatusUpper,Highs.basisStatusUpper]))
+
+prop> :{
+   forAllMethod $ \method ->
+   TestLP.forAllOrigin $ \origin ->
+   TestLP.forAllProblem origin $ \bounds constrs ->
+   QC.forAll (TestLP.genObjective origin) $ \(dir,obj) ->
+   case (snd $ LP.solve method bounds constrs (dir,obj),
+         snd $ LP.solveWith LP.getSolutionVectors
+                  method bounds constrs (dir,obj)) of
+      (Just (_,sol0), Just ((sol1,_),_)) -> sol0 == sol1
+      _ -> False
+:}
+-}
+solveWith ::
+   (Shape.Indexed sh, Shape.Index sh ~ ix) =>
+   Query sh result -> Method -> Bounds ix -> Constraints Double ix ->
+   (Direction, Objective sh) -> (LPEnum.ModelStatus, Maybe result)
+solveWith query method bounds constrs (dir,obj) =
    unsafePerformIO $
    let shape = Array.shape obj in
    let numCols = Shape.size shape in
@@ -201,4 +241,4 @@ solve method bounds constrs (dir,obj) =
          rowlbPtr rowubPtr
          startPtr indexPtr coefficientsPtr
 
-      examineStatus Priv.getResult shape model =<< Highs.run model
+      examineStatus query shape model =<< Highs.run model

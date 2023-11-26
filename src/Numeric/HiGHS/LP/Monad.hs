@@ -6,6 +6,7 @@ The monadic interface to CLP allows to optimize
 with respect to multiple objectives, successively.
 -}
 module Numeric.HiGHS.LP.Monad (
+   -- * simple solver with warm restart
    T,
    run,
    solve,
@@ -13,6 +14,11 @@ module Numeric.HiGHS.LP.Monad (
    Method, Priv.simplex, Priv.choose, Priv.ipm,
    LPEnum.ModelStatus,
    Result,
+   -- * solve with extra queries on the result
+   solveWith,
+   Query, Priv.getObjectiveValue,
+   Priv.getOptimalVector, Priv.getSolutionVectors,
+   Priv.getBasisStatus, Highs.BasisStatus,
    ) where
 
 import qualified Numeric.HiGHS.LP.Enumeration as LPEnum
@@ -21,7 +27,7 @@ import qualified Numeric.HiGHS.LP.Debug as Debug
 import qualified Numeric.HiGHS.LP.Private as Priv
 import Numeric.HiGHS.LP.FFI (Highs)
 import Numeric.HiGHS.LP.Private
-         (Method, Result, checkStatus, runContT, withBuffer,
+         (Method, Result, Query, checkStatus, runContT, withBuffer,
           storeBounds, prepareRowBoundsArrays, prepareColumnBoundsArrays,
           storeConstraints, prepareConstraints,
           setMethod, objectiveSense, examineStatus)
@@ -243,7 +249,14 @@ solve ::
    (Eq sh, Shape.Indexed sh, Shape.Index sh ~ ix) =>
    Method -> Constraints Double ix ->
    (Direction, Objective sh) -> T sh (Result sh)
-solve method constrs (dir,obj) = Cons $ do
+solve = solveWith Priv.getResult
+
+solveWith ::
+   (Eq sh, Shape.Indexed sh, Shape.Index sh ~ ix) =>
+   Query sh result ->
+   Method -> Constraints Double ix ->
+   (Direction, Objective sh) -> T sh (LPEnum.ModelStatus, Maybe result)
+solveWith query method constrs (dir,obj) = Cons $ do
    (shape, model) <- MR.ask
    when (shape /= Array.shape obj) $
       error "HiGHS.LP.Monad.solve: objective shape mismatch"
@@ -268,4 +281,4 @@ solve method constrs (dir,obj) = Cons $ do
    liftIO $ do
       setMethod model method
       checkStatus $ Highs.changeObjectiveSense model $ objectiveSense dir
-      examineStatus Priv.getResult shape model =<< Highs.run model
+      examineStatus query shape model =<< Highs.run model

@@ -178,6 +178,11 @@ getObjectiveValue :: Query sh Double
 getObjectiveValue =
    Query $ MR.ReaderT $ fmap realToFrac . Highs.getObjectiveValue . snd
 
+doubleFromCDoubleBuffer :: Int -> Ptr CDouble -> Ptr Double -> IO ()
+doubleFromCDoubleBuffer n srcPtr dstPtr =
+   for_ (take n [0..]) $ \k ->
+      pokeElemOff dstPtr k . realToFrac =<< peekElemOff srcPtr k
+
 getOptimalVector :: (Shape.C sh) => Query sh (Array sh Double)
 getOptimalVector =
    Query $ MR.ReaderT $ \(shape,model) ->
@@ -191,8 +196,46 @@ getOptimalVector =
       checkStatus $
          Highs.getSolution model colValuePtr colDualPtr rowValuePtr rowDualPtr
 
-      for_ (take numCols [0..]) $ \k ->
-         pokeElemOff arrPtr k . realToFrac =<< peekElemOff colValuePtr k
+      doubleFromCDoubleBuffer numCols colValuePtr arrPtr
+
+getSolutionVectors ::
+   (Shape.C sh) =>
+   Query sh
+      ((Array sh Double, Array sh Double),
+       (Array ShapeInt Double, Array ShapeInt Double))
+getSolutionVectors =
+   Query $ MR.ReaderT $ \(shape,model) ->
+   fmap (\(colPrimal,(colDual,row2)) -> ((colPrimal,colDual),row2)) $
+   ArrayMonadic.unsafeCreateWithSizeAndResult shape $ \numCols colValueArr ->
+   ArrayMonadic.unsafeCreateWithSizeAndResult shape $ \_numCols colDualArr ->
+   (fmap fromIntegral (Highs.getNumRow model) >>= ) $ \numRows ->
+   let constraintsShape = Shape.ZeroBased numRows in
+   ArrayMonadic.unsafeCreateWithSizeAndResult constraintsShape $
+      \_numRows rowValueArr ->
+   ArrayMonadic.unsafeCreate constraintsShape $ \rowDualArr ->
+      ForeignArray.alloca numCols $ \colValuePtr ->
+      ForeignArray.alloca numCols $ \colDualPtr  ->
+      ForeignArray.alloca numRows $ \rowValuePtr ->
+      ForeignArray.alloca numRows $ \rowDualPtr  -> do
+
+      checkStatus $
+         Highs.getSolution model colValuePtr colDualPtr rowValuePtr rowDualPtr
+
+      doubleFromCDoubleBuffer numCols colValuePtr colValueArr
+      doubleFromCDoubleBuffer numCols colDualPtr colDualArr
+      doubleFromCDoubleBuffer numRows rowValuePtr rowValueArr
+      doubleFromCDoubleBuffer numRows rowDualPtr rowDualArr
+
+getBasisStatus ::
+   (Shape.C sh) =>
+   Query sh (Array sh Highs.BasisStatus, Array ShapeInt Highs.BasisStatus)
+getBasisStatus =
+   Query $ MR.ReaderT $ \(shape,model) ->
+   ArrayMonadic.unsafeCreateWithSizeAndResult shape $ \_numCols colStatusPtr ->
+   (fmap fromIntegral (Highs.getNumRow model) >>= ) $ \numRows ->
+   ArrayMonadic.unsafeCreate (Shape.ZeroBased numRows) $ \rowStatusPtr ->
+      checkStatus $ Highs.getBasis model colStatusPtr rowStatusPtr
+
 
 
 type Result sh = (ModelStatus, Maybe (Double, Array sh Double))
