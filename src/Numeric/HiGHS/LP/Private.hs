@@ -22,7 +22,7 @@ import qualified Control.Monad.Trans.Cont as MC
 import qualified Control.Applicative.HT as AppHT
 import qualified Control.Functor.HT as FuncHT
 import Control.Monad (guard, when)
-import Control.Applicative (liftA2)
+import Control.Applicative (liftA2, liftA3)
 
 import qualified Foreign.Marshal.Array.Guarded as ForeignArray
 import Foreign.Storable (pokeElemOff, peekElemOff)
@@ -101,15 +101,13 @@ prepareConstraints shape constrs =
    in (coefficientArr, indexArr, rowStarts)
 
 storeConstraints ::
-   (Shape.Indexed sh, Shape.Index sh ~ ix) =>
-   sh -> Constraints Double ix ->
-   MC.ContT r IO (ShapeInt, Ptr CDouble, Ptr HighsInt, Ptr HighsInt)
-storeConstraints shape constrs = do
-   let (coefficientArr, indexArr, rowStarts) = prepareConstraints shape constrs
-   startPtr <- withBuffer rowStarts
-   indexPtr <- withBuffer indexArr
-   coefficientsPtr <- withBuffer coefficientArr
-   return (Array.shape coefficientArr, coefficientsPtr, indexPtr, startPtr)
+   (Array ShapeInt CDouble, Array ShapeInt HighsInt, Array ShapeInt HighsInt) ->
+   MC.ContT r IO (Ptr CDouble, Ptr HighsInt, Ptr HighsInt)
+storeConstraints (coefficients, indices, rowStarts) =
+   liftA3 (,,)
+      (withBuffer coefficients)
+      (withBuffer indices)
+      (withBuffer rowStarts)
 
 
 objectiveSense :: Direction -> Highs.ObjSense

@@ -22,7 +22,8 @@ import Numeric.HiGHS.LP.FFI (Highs)
 import Numeric.HiGHS.LP.Private
          (Method, Result, checkStatus, runContT, withBuffer,
           storeBounds, prepareRowBoundsArrays, prepareColumnBoundsArrays,
-          storeConstraints, setMethod, objectiveSense, examineStatus)
+          storeConstraints, prepareConstraints,
+          setMethod, objectiveSense, examineStatus)
 
 import Numeric.LinearProgramming.Common
          (Bounds, Constraints, Direction(..), Objective)
@@ -248,14 +249,15 @@ solve method constrs (dir,obj) = Cons $ do
 
    let numRows = length constrs
    liftIO $ runContT $ do
-      (coefficientsShape, coefficientsPtr, indexPtr, startPtr)
-         <- storeConstraints shape constrs
+      let (coefficients, indices, rowStarts) = prepareConstraints shape constrs
+      (coefficientsPtr, indexPtr, startPtr)
+         <- storeConstraints (coefficients, indices, rowStarts)
       (rowlbPtr,rowubPtr) <- storeBounds $ prepareRowBoundsArrays constrs
       objPtr <- withBuffer $ Array.map realToFrac obj
       liftIO $ do
          checkStatus $ Highs.addRows model (fromIntegral numRows)
             rowlbPtr rowubPtr
-            (fromIntegral $ Shape.size coefficientsShape)
+            (fromIntegral $ Shape.size $ Array.shape coefficients)
             startPtr indexPtr coefficientsPtr
          let numCols = Shape.size shape
          when (numCols>0) $ checkStatus $

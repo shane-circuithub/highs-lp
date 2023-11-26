@@ -18,7 +18,8 @@ import qualified Numeric.HiGHS.LP.Private as Priv
 import Numeric.HiGHS.LP.Private
          (Method, Result, checkStatus, runContT, withBuffer,
           storeBounds, prepareRowBoundsArrays, prepareColumnBoundsArrays,
-          objectiveSense, setMethod, storeConstraints, examineStatus)
+          storeConstraints, prepareConstraints,
+          setMethod, objectiveSense, examineStatus)
 
 import qualified Numeric.LinearProgramming.Common as LP
 import Numeric.LinearProgramming.Common
@@ -181,8 +182,9 @@ solve method bounds constrs (dir,obj) =
       storeBounds $ prepareColumnBoundsArrays shape bounds
    (rowlbPtr,rowubPtr) <- storeBounds $ prepareRowBoundsArrays constrs
 
-   (coefficientsShape, coefficientsPtr, indexPtr, startPtr)
-      <- storeConstraints shape constrs
+   let (coefficients, indices, rowStarts) = prepareConstraints shape constrs
+   (coefficientsPtr, indexPtr, startPtr)
+      <- storeConstraints (coefficients, indices, rowStarts)
 
    liftIO $ bracket Highs.create Highs.destroy $ \model -> do
       Debug.initLog model
@@ -190,7 +192,7 @@ solve method bounds constrs (dir,obj) =
       checkStatus $ Highs.passLp model
          (fromIntegral numCols)
          (fromIntegral numRows)
-         (fromIntegral $ Shape.size coefficientsShape)
+         (fromIntegral $ Shape.size $ Array.shape coefficients)
          Highs.matrixFormatRowwise
          (objectiveSense dir)
          0 objPtr
