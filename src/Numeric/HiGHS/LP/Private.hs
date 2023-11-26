@@ -81,25 +81,34 @@ storeBounds ::
 storeBounds = AppHT.mapPair (withBuffer, withBuffer)
 
 
+prepareConstraints ::
+   (Shape.Indexed sh, Shape.Index sh ~ ix) =>
+   sh -> Constraints Double ix ->
+   (Array ShapeInt CDouble, Array ShapeInt HighsInt, Array ShapeInt HighsInt)
+prepareConstraints shape constrs =
+   let rowStarts =
+         Array.vectorFromList $ scanl (+) 0 $
+         map (\(Inequality terms _bnd) -> fromIntegral $ length terms)
+            constrs
+       shapeOffset = Shape.offset shape
+       coefficients = concatMap (\(Inequality terms _bnd) -> terms) constrs
+       indexArr =
+         Array.vectorFromList $
+         map (\(Term _ ix) -> fromIntegral $ shapeOffset ix) coefficients
+       coefficientArr =
+         Array.vectorFromList $
+         map (\(Term c _) -> realToFrac c) coefficients
+   in (coefficientArr, indexArr, rowStarts)
+
 storeConstraints ::
    (Shape.Indexed sh, Shape.Index sh ~ ix) =>
    sh -> Constraints Double ix ->
    MC.ContT r IO (ShapeInt, Ptr CDouble, Ptr HighsInt, Ptr HighsInt)
 storeConstraints shape constrs = do
-   let rowStarts =
-         Array.vectorFromList $ scanl (+) 0 $
-         map (\(Inequality terms _bnd) -> fromIntegral $ length terms)
-            constrs
+   let (coefficientArr, indexArr, rowStarts) = prepareConstraints shape constrs
    startPtr <- withBuffer rowStarts
-   let shapeOffset = Shape.offset shape
-   let coefficients = concatMap (\(Inequality terms _bnd) -> terms) constrs
-   let coefficientArr =
-         Array.vectorFromList $
-         map (\(Term _ ix) -> fromIntegral $ shapeOffset ix) coefficients
-   indexPtr <- withBuffer coefficientArr
-   coefficientsPtr <-
-      withBuffer $ Array.vectorFromList $
-      map (\(Term c _) -> realToFrac c) coefficients
+   indexPtr <- withBuffer indexArr
+   coefficientsPtr <- withBuffer coefficientArr
    return (Array.shape coefficientArr, coefficientsPtr, indexPtr, startPtr)
 
 
