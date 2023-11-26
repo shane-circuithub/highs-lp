@@ -7,11 +7,12 @@ module Numeric.HiGHS.LP (
    Constraints,
    LP.free, (LP.<=.), (LP.>=.), (LP.==.), (LP.>=<.),
    Method, Priv.simplex, Priv.choose, Priv.ipm,
-   Highs.ModelStatus,
+   LPEnum.ModelStatus,
    Result,
    ) where
 
 -- ToDo: extend .* to functions of indices using a type class
+import qualified Numeric.HiGHS.LP.Enumeration as LPEnum
 import qualified Numeric.HiGHS.LP.FFI as Highs
 import qualified Numeric.HiGHS.LP.Debug as Debug
 import qualified Numeric.HiGHS.LP.Private as Priv

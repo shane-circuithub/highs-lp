@@ -3,6 +3,7 @@
 module Numeric.HiGHS.LP.Private where
 
 import qualified Numeric.HiGHS.LP.FFI as Highs
+import Numeric.HiGHS.LP.Enumeration (ModelStatus, modelStatusFromC)
 import Numeric.HiGHS.LP.FFI (Highs, HighsInt)
 import Numeric.LinearProgramming.Common
          (Term(..), Bound(..), Inequality(Inequality),
@@ -165,12 +166,12 @@ checkStatus act = do
    when (status == Highs.statusError) $ fail "Highs function failed"
 
 
-type Result sh = (Highs.ModelStatus, Maybe (Double, Array sh Double))
+type Result sh = (ModelStatus, Maybe (Double, Array sh Double))
 
 examineStatus :: (Shape.C sh) =>
    sh -> Ptr Highs -> Highs.Status -> IO (Result sh)
 examineStatus shape model status =
-   liftA2 (,) (Highs.getModelStatus model) $
+   liftA2 (,) (fmap modelStatusFromC $ Highs.getModelStatus model) $
    Trav.for (guard (status /= Highs.statusError)) $ \() ->
 
       liftA2 (,) (fmap realToFrac $ Highs.getObjectiveValue model) $

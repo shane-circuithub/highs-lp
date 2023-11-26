@@ -77,6 +77,7 @@ Library
     Numeric.HiGHS.LP
     Numeric.HiGHS.LP.Monad
   Other-Modules:
+    Numeric.HiGHS.LP.Enumeration
     Numeric.HiGHS.LP.FFI
     Numeric.HiGHS.LP.Private
     Numeric.HiGHS.LP.Debug

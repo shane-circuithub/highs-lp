@@ -11,10 +11,11 @@ module Numeric.HiGHS.LP.Monad (
    solve,
    Direction(..),
    Method, Priv.simplex, Priv.choose, Priv.ipm,
-   Highs.ModelStatus,
+   LPEnum.ModelStatus,
    Result,
    ) where
 
+import qualified Numeric.HiGHS.LP.Enumeration as LPEnum
 import qualified Numeric.HiGHS.LP.FFI as Highs
 import qualified Numeric.HiGHS.LP.Debug as Debug
 import qualified Numeric.HiGHS.LP.Private as Priv
