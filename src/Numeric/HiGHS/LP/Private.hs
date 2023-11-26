@@ -1,5 +1,6 @@
 {-# LANGUAGE TypeFamilies #-}
 {-# LANGUAGE TypeOperators #-}
+{-# LANGUAGE GeneralizedNewtypeDeriving #-}
 module Numeric.HiGHS.LP.Private where
 
 import qualified Numeric.HiGHS.LP.FFI as Highs
@@ -19,6 +20,7 @@ import Data.Array.Comfort.Storable (Array)
 import Data.Foldable (for_)
 import Data.Tuple.HT (mapPair)
 
+import qualified Control.Monad.Trans.Reader as MR
 import qualified Control.Monad.Trans.Cont as MC
 import qualified Control.Applicative.HT as AppHT
 import qualified Control.Functor.HT as FuncHT
@@ -166,17 +168,20 @@ checkStatus act = do
    when (status == Highs.statusError) $ fail "Highs function failed"
 
 
-type Result sh = (ModelStatus, Maybe (Double, Array sh Double))
+newtype Query sh a = Query (MR.ReaderT (sh, Ptr Highs) IO a)
+   deriving (Functor, Applicative, Monad)
 
-examineStatus :: (Shape.C sh) =>
-   sh -> Ptr Highs -> Highs.Status -> IO (Result sh)
-examineStatus shape model status =
-   liftA2 (,) (fmap modelStatusFromC $ Highs.getModelStatus model) $
-   Trav.for (guard (status /= Highs.statusError)) $ \() ->
+getResult :: (Shape.C sh) => Query sh (Double, Array sh Double)
+getResult = liftA2 (,) getObjectiveValue getOptimalVector
 
-      liftA2 (,) (fmap realToFrac $ Highs.getObjectiveValue model) $
+getObjectiveValue :: Query sh Double
+getObjectiveValue =
+   Query $ MR.ReaderT $ fmap realToFrac . Highs.getObjectiveValue . snd
 
-      ArrayMonadic.unsafeCreateWithSize shape $ \numCols arrPtr ->
+getOptimalVector :: (Shape.C sh) => Query sh (Array sh Double)
+getOptimalVector =
+   Query $ MR.ReaderT $ \(shape,model) ->
+   ArrayMonadic.unsafeCreateWithSize shape $ \numCols arrPtr ->
       (fmap fromIntegral (Highs.getNumRow model) >>= ) $ \numRows ->
       ForeignArray.alloca numCols $ \colValuePtr ->
       ForeignArray.alloca numCols $ \colDualPtr  ->
@@ -188,3 +193,13 @@ examineStatus shape model status =
 
       for_ (take numCols [0..]) $ \k ->
          pokeElemOff arrPtr k . realToFrac =<< peekElemOff colValuePtr k
+
+
+type Result sh = (ModelStatus, Maybe (Double, Array sh Double))
+
+examineStatus :: (Shape.C sh) =>
+   Query sh a -> sh -> Ptr Highs -> Highs.Status -> IO (ModelStatus, Maybe a)
+examineStatus (Query query) shape model status =
+   liftA2 (,) (fmap modelStatusFromC $ Highs.getModelStatus model) $
+   Trav.for (guard (status /= Highs.statusError)) $ \() ->
+      MR.runReaderT query (shape,model)

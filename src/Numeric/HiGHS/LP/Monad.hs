@@ -268,4 +268,4 @@ solve method constrs (dir,obj) = Cons $ do
    liftIO $ do
       setMethod model method
       checkStatus $ Highs.changeObjectiveSense model $ objectiveSense dir
-      examineStatus shape model =<< Highs.run model
+      examineStatus Priv.getResult shape model =<< Highs.run model

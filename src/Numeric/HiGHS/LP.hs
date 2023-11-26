@@ -201,4 +201,4 @@ solve method bounds constrs (dir,obj) =
          rowlbPtr rowubPtr
          startPtr indexPtr coefficientsPtr
 
-      examineStatus shape model =<< Highs.run model
+      examineStatus Priv.getResult shape model =<< Highs.run model
