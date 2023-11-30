@@ -46,7 +46,7 @@ import System.IO.Unsafe (unsafePerformIO)
 {- $setup
 >>> import qualified Numeric.HiGHS.LP as LP
 >>> import qualified Numeric.LinearProgramming.Test as TestLP
->>> import Numeric.HiGHS.LP ((.*), (==.), (<=.), (>=<.))
+>>> import Numeric.HiGHS.LP ((.*), (==.), (<=.), (>=.), (>=<.))
 >>>
 >>> import qualified Data.Array.Comfort.Storable as Array
 >>> import qualified Data.Array.Comfort.Shape as Shape
@@ -99,6 +99,28 @@ Just (28.0,(5.0,0.0,4.0))
                :: Array.Array TripletShape Double)
 :}
 Just (116.0,(22.0,12.0,32.0))
+
+>>> :{
+   case Shape.indexTupleFromShape tripletShape of
+      (x,y,z) ->
+         mapSnd (fmap (mapSnd Array.toTuple)) $
+         LP.solve LP.choose [y >=<. (-12,12)]
+            [[1.*x, 1.*y] <=. 10, [1.*y, (-1::Double).*z] >=. 20]
+            (LP.Maximize, Array.fromTuple (4,3,2)
+               :: Array.Array TripletShape Double)
+:}
+(ModelStatusInfeasible,...)
+
+>>> :{
+   case Shape.indexTupleFromShape tripletShape of
+      (x,y,z) ->
+         mapSnd (fmap (mapSnd Array.toTuple)) $
+         LP.solve LP.choose [y >=<. (-12,12)]
+            [[1.*x, 1.*y] <=. 10, [1.*y, (1::Double).*z] >=. 20]
+            (LP.Maximize, Array.fromTuple (4,3,2)
+               :: Array.Array TripletShape Double)
+:}
+(ModelStatusUnbounded,...)
 
 prop> :{
    forAllMethod $ \method
