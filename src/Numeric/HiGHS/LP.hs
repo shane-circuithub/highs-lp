@@ -84,7 +84,8 @@ import System.IO.Unsafe (unsafePerformIO)
          fmap (mapSnd Array.toTuple) $ snd $
          LP.solve LP.simplex []
             [[2.*x, 1.*y] <=. 10, [1.*y, (5::Double).*z] <=. 20]
-            (LP.Maximize, Array.fromTuple (4,-3,2) :: Array.Array TripletShape Double)
+            (LP.Maximize, Array.fromTuple (4,-3,2)
+               :: Array.Array TripletShape Double)
 :}
 Just (28.0,(5.0,0.0,4.0))
 
@@ -94,7 +95,8 @@ Just (28.0,(5.0,0.0,4.0))
          fmap (mapSnd Array.toTuple) $ snd $
          LP.solve LP.choose [y >=<. (-12,12)]
             [[1.*x, (-1).*y] <=. 10, [(-1).*y, (1::Double).*z] <=. 20]
-            (LP.Maximize, Array.fromTuple (4,-3,2) :: Array.Array TripletShape Double)
+            (LP.Maximize, Array.fromTuple (4,-3,2)
+               :: Array.Array TripletShape Double)
 :}
 Just (116.0,(22.0,12.0,32.0))
 
