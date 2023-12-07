@@ -88,7 +88,7 @@ Test-Suite highs-lp-test
   Type: exitcode-stdio-1.0
   Build-Depends:
     highs-lp,
-    linear-programming,
+    linear-programming >=0.0.1,
     comfort-array,
     transformers,
     non-empty,

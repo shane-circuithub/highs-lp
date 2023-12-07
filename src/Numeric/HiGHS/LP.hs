@@ -199,6 +199,59 @@ prop> :{
                   LP.Minimize -> opt-0.01 <= val
                   LP.Maximize -> opt+0.01 >= val
 :}
+prop> :{
+   forAllMethod $ \method ->
+   TestLP.forAllOrigin $ \origin ->
+   TestLP.forAllBoundedProblem origin $ \bounds constrs ->
+   QC.forAll (TestLP.genObjective origin) $ \dirObjA ->
+   QC.forAll (TestLP.genObjective origin) $ \dirObjB ->
+   let solA = snd $ LP.solve method bounds constrs dirObjA in
+   let solB = snd $ LP.solve method bounds constrs dirObjB in
+   QC.counterexample (show (fmap fst solA, fmap fst solB)) $
+   case (solA, solB) of
+      (Just _, Just _) -> True
+      (Nothing, Nothing) -> True
+      _ -> False
+:}
+prop> :{
+   forAllMethod $ \method ->
+   TestLP.forAllOrigin $ \origin ->
+   TestLP.forAllProblem origin $ \bounds constrs ->
+   QC.forAll (TestLP.genObjective origin) $ \(_dir,obj) ->
+   case (snd $ LP.solve method bounds constrs (LP.Minimize,obj),
+         snd $ LP.solve method bounds constrs (LP.Maximize,obj)) of
+      (Just (optMin,_), Just (optMax,_)) ->
+         QC.counterexample (show (optMin, optMax)) $ optMin <= optMax + 0.01
+      _ -> QC.property False
+:}
+prop> :{
+   forAllMethod $ \method ->
+   TestLP.forAllOrigin $ \origin ->
+   TestLP.forAllProblem origin $ \bounds allConstrs ->
+   QC.forAll (QC.sublistOf allConstrs) $ \someConstrs ->
+   QC.forAll (TestLP.genObjective origin) $ \(dir,obj) ->
+   case (snd $ LP.solve method bounds allConstrs (dir,obj),
+         snd $ LP.solve method bounds someConstrs (dir,obj)) of
+      (Just (optAll,_), Just (optSome,_)) ->
+         QC.counterexample (show (optAll, optSome)) $
+         case dir of
+            LP.Minimize -> optAll >= optSome-0.01
+            LP.Maximize -> optAll <= optSome+0.01
+      _ -> QC.property False
+:}
+prop> :{
+   forAllMethod $ \methodA ->
+   forAllMethod $ \methodB ->
+   TestLP.forAllOrigin $ \origin ->
+   TestLP.forAllProblem origin $ \bounds constrs ->
+   QC.forAll (TestLP.genObjective origin) $ \dirObj ->
+   case (snd $ LP.solve methodA bounds constrs dirObj,
+         snd $ LP.solve methodB bounds constrs dirObj) of
+      (Just (optA,_), Just (optB,_)) ->
+         QC.counterexample (show (optA, optB)) $
+         approxReal 0.01 optA optB
+      _ -> QC.property False
+:}
 -}
 solve ::
    (Shape.Indexed sh, Shape.Index sh ~ ix) =>
