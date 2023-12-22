@@ -34,7 +34,6 @@ Description:
 
 Extra-Source-Files:
   Makefile
-  src/Example.hs
 
 Flag debug
   Description: Enable debug output
@@ -73,6 +72,7 @@ Library
   Exposed-Modules:
     Numeric.HiGHS.LP
     Numeric.HiGHS.LP.Monad
+    Numeric.HiGHS.LP.Example
   Other-Modules:
     Numeric.HiGHS.LP.Enumeration
     Numeric.HiGHS.LP.FFI

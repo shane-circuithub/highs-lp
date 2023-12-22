@@ -1,4 +1,6 @@
-module Main where
+module Numeric.HiGHS.LP.Example
+  {-# WARNING "Only for documentation. Do not import." #-}
+  where
 
 import qualified Numeric.HiGHS.LP as LP
 import Numeric.HiGHS.LP ((.*), (==.))
