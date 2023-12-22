@@ -21,19 +21,20 @@ Description:
   >
   > case Shape.indexTupleFromShape (Shape.static :: PairShape) of
   >   (posIx,negIx) ->
-  >     case fmap Array.toTuple $ snd $
-  >          LP.simplex [] [[1.*posIx, (-1).*negIx] ==. 314]
+  >     case fmap (mapSnd Array.toTuple) $ snd $
+  >          LP.solve LP.choose [] [[1.*posIx, (-1).*negIx] ==. 314]
   >            (LP.Minimize,
   >             Array.fromTuple (23,42) :: Array PairShape Double)
   >       of
   >         Just (absol, (pos, neg)) ->
   >           printf "absol %f,  pos %f, neg %f\n" absol pos neg
-  >         _ -> fail "COINOR solver failed"
+  >         _ -> fail "HiGHS solver failed"
   .
   Alternatives: @coinor-clp@, @comfort-glpk@, @hmatrix-glpk@, @glpk-hs@
 
 Extra-Source-Files:
   Makefile
+  src/Example.hs
 
 Flag debug
   Description: Enable debug output
