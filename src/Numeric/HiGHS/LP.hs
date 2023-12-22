@@ -194,8 +194,10 @@ prop> :{
       Just (opt,sol) ->
          QC.forAll (QC.choose (0,1)) $ \lambda ->
             let val = TestLP.scalarProduct obj $
-                        TestLP.affineCombination lambda sol (Array.map fromIntegral origin)
-            in case dir of
+                        TestLP.affineCombination lambda sol $
+                        Array.map fromIntegral origin
+            in QC.counterexample (show (dir,opt,val)) $
+               case dir of
                   LP.Minimize -> opt-0.01 <= val
                   LP.Maximize -> opt+0.01 >= val
 :}
