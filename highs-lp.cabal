@@ -40,10 +40,6 @@ Flag debug
   Default:     False
   Manual:      True
 
-Flag buildExamples
-  description: Build example executables
-  default:     False
-
 Source-Repository this
   Tag:         0.0
   Type:        darcs
