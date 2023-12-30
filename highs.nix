@@ -17,16 +17,11 @@ stdenv.mkDerivation rec {
 
   separateDebugInfo = debug;
   dontStrip = debug;
+  patches = lib.optionals debug [ ./enable-debugging.patch ];
   cmakeBuildType =
     if debug
       then "RelWithDebInfo"
       else "Release";
-  patches =
-    if debug
-      then [
-        ./enable-debugging.patch
-      ]
-      else [];
 
   buildInputs = [ gcc cmake zlib ];
 
