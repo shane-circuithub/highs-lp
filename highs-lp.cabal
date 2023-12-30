@@ -34,6 +34,9 @@ Description:
 
 Extra-Source-Files:
   Makefile
+  shell.nix
+  highs.nix
+  enable-debugging.patch
 
 Flag debug
   Description: Enable debug output
