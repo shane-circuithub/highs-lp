@@ -12,7 +12,7 @@ module Numeric.HiGHS.LP.Monad (
    solve,
    Direction(..),
    Method, Priv.simplex, Priv.choose, Priv.ipm,
-   LPEnum.ModelStatus,
+   LPEnum.ModelStatus(..),
    Result,
    -- * solve with extra queries on the result
    solveWith,
@@ -55,7 +55,8 @@ import Foreign.Ptr (Ptr)
 >>> import qualified Numeric.HiGHS.LP.Monad as LP
 >>> import qualified Numeric.HiGHS.LP as CLP
 >>> import Test.Numeric.HiGHS.LP.Utility (traverse_Lag, traverseLag)
->>> import Test.Numeric.HiGHS.LP (TripletShape, tripletShape, forAllMethod)
+>>> import Test.Numeric.HiGHS.LP
+>>>            (TripletShape, tripletShape, forAllMethod, mapPoint)
 >>> import Numeric.HiGHS.LP (Direction, (.*), (<=.))
 >>>
 >>> import qualified Numeric.LinearProgramming.Monad as LPMonad
@@ -72,7 +73,6 @@ import Foreign.Ptr (Ptr)
 >>> import qualified Control.Monad.Trans.Except as ME
 >>>
 >>> import qualified Data.List.HT as ListHT
->>> import Data.Tuple.HT (mapSnd)
 >>>
 >>> import Foreign.Storable (Storable)
 >>>
@@ -198,14 +198,14 @@ and run with a new direction and objective.
 >>> :{
    case Shape.indexTupleFromShape tripletShape of
       (x,y,z) ->
-         fmap (mapSnd Array.toTuple) $ snd $
+         mapPoint Array.toTuple $
          LP.run tripletShape []
             (LP.solve LP.simplex
                [[2.*x, 1.*y] <=. 10, [1.*y, (5::Double).*z] <=. 20]
                (LP.Maximize, Array.fromTuple (4,-3,2)
                                  :: Array.Array TripletShape Double))
 :}
-Just (28.0,(5.0,0.0,4.0))
+(ModelStatusOptimal,Just (28.0,(5.0,0.0,4.0)))
 
 prop> :{
    forAllMethod $ \method ->
@@ -215,8 +215,10 @@ prop> :{
    case (CLP.solve method bounds constrs (dir,obj),
          LP.run (Array.shape origin) bounds $
             LP.solve method constrs (dir,obj)) of
-      ((_, Just (optA,_)), (_, Just (optB,_))) ->
-         TestLP.approxReal 0.1 optA optB; _ -> False
+      ((LP.ModelStatusOptimal, Just (optA,_)),
+       (LP.ModelStatusOptimal, Just (optB,_))) ->
+         TestLP.approxReal 0.1 optA optB
+      _ -> False
 :}
 
 prop> :{

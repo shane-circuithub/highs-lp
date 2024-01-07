@@ -8,7 +8,7 @@ module Numeric.HiGHS.LP (
    Constraints,
    LP.free, (LP.<=.), (LP.>=.), (LP.==.), (LP.>=<.),
    Method, Priv.simplex, Priv.choose, Priv.ipm,
-   LPEnum.ModelStatus,
+   LPEnum.ModelStatus(..),
    Result,
 
    -- * solve with extra queries on the result
@@ -67,6 +67,11 @@ import System.IO.Unsafe (unsafePerformIO)
 >>> tripletShape :: TripletShape
 >>> tripletShape = Shape.static
 >>>
+>>> mapPoint ::
+>>>    (array -> tuple) ->
+>>>    (a, Maybe (b, array)) -> (a, Maybe (b, tuple))
+>>> mapPoint f = mapSnd (fmap (mapSnd f))
+>>>
 >>> approxReal :: (Ord a, Num a) => a -> a -> a -> Bool
 >>> approxReal tol x y = abs (x-y) <= tol
 >>>
@@ -81,29 +86,29 @@ import System.IO.Unsafe (unsafePerformIO)
 >>> :{
    case Shape.indexTupleFromShape tripletShape of
       (x,y,z) ->
-         fmap (mapSnd Array.toTuple) $ snd $
+         mapPoint Array.toTuple $
          LP.solve LP.simplex []
             [[2.*x, 1.*y] <=. 10, [1.*y, (5::Double).*z] <=. 20]
             (LP.Maximize, Array.fromTuple (4,-3,2)
                :: Array.Array TripletShape Double)
 :}
-Just (28.0,(5.0,0.0,4.0))
+(ModelStatusOptimal,Just (28.0,(5.0,0.0,4.0)))
 
 >>> :{
    case Shape.indexTupleFromShape tripletShape of
       (x,y,z) ->
-         fmap (mapSnd Array.toTuple) $ snd $
+         mapPoint Array.toTuple $
          LP.solve LP.choose [y >=<. (-12,12)]
             [[1.*x, (-1).*y] <=. 10, [(-1).*y, (1::Double).*z] <=. 20]
             (LP.Maximize, Array.fromTuple (4,-3,2)
                :: Array.Array TripletShape Double)
 :}
-Just (116.0,(22.0,12.0,32.0))
+(ModelStatusOptimal,Just (116.0,(22.0,12.0,32.0)))
 
 >>> :{
    case Shape.indexTupleFromShape tripletShape of
       (x,y,z) ->
-         mapSnd (fmap (mapSnd Array.toTuple)) $
+         mapPoint Array.toTuple $
          LP.solve LP.choose [y >=<. (-12,12)]
             [[1.*x, 1.*y] <=. 10, [1.*y, (-1::Double).*z] >=. 20]
             (LP.Maximize, Array.fromTuple (4,3,2)
@@ -114,7 +119,7 @@ Just (116.0,(22.0,12.0,32.0))
 >>> :{
    case Shape.indexTupleFromShape tripletShape of
       (x,y,z) ->
-         mapSnd (fmap (mapSnd Array.toTuple)) $
+         mapPoint Array.toTuple $
          LP.solve LP.choose [y >=<. (-12,12)]
             [[1.*x, 1.*y] <=. 10, [1.*y, (1::Double).*z] >=. 20]
             (LP.Maximize, Array.fromTuple (4,3,2)
@@ -127,31 +132,31 @@ prop> :{
       (QC.Positive posWeight) (QC.Positive negWeight) target ->
    case Shape.indexTupleFromShape pairShape of
       (pos,neg) ->
-         case fmap (mapSnd Array.toTuple) $ snd $ LP.solve method []
+         case mapPoint Array.toTuple $ LP.solve method []
                   [[1.*pos, (-1::Double).*neg] ==. target]
                   (LP.Minimize,
                    Array.fromTuple (posWeight,negWeight)
                      :: Array.Array PairShape Double) of
-            Nothing -> QC.property False
-            Just (absol,(posResult,negResult)) ->
+            (LP.ModelStatusOptimal, Just (absol,(posResult,negResult))) ->
                QC.property (absol>=0)
                .&&.
                (posResult === 0 .||. negResult === 0)
+            _ -> QC.property False
 :}
 prop> :{
    forAllMethod $ \method target ->
    case Shape.indexTupleFromShape pairShape of
       (pos,neg) ->
-         case fmap (mapSnd Array.toTuple) $ snd $ LP.solve method []
+         case mapPoint Array.toTuple $ LP.solve method []
                   [[1.*pos, (-1::Double).*neg] ==. target]
                   (LP.Minimize, Array.fromTuple (1,1)
                      :: Array.Array PairShape Double) of
-            Nothing -> QC.property False
-            Just (absol,(posResult,negResult)) ->
+            (LP.ModelStatusOptimal, Just (absol,(posResult,negResult))) ->
                QC.counterexample (show(absol,(posResult,negResult))) $
                QC.property (approxReal 0.001 absol (abs target))
                .&&.
                (posResult === 0 .||. negResult === 0)
+            _ -> QC.property False
 :}
 
 prop> :{
@@ -159,39 +164,39 @@ prop> :{
    TestLP.forAllOrigin $ \origin ->
    TestLP.forAllProblem origin $ \bounds constrs ->
    QC.forAll (TestLP.genObjective origin) $ \(dir,obj) ->
-   case snd $ LP.solve method bounds constrs (dir,obj) of
-      Nothing -> False
-      Just _ -> True
+   case LP.solve method bounds constrs (dir,obj) of
+      (LP.ModelStatusOptimal, Just _) -> True
+      _ -> False
 :}
 prop> :{
    forAllMethod $ \method ->
    TestLP.forAllOrigin $ \origin ->
    TestLP.forAllProblem origin $ \bounds constrs ->
    QC.forAll (TestLP.genObjective origin) $ \(dir,obj) ->
-   case snd $ LP.solve method bounds constrs (dir,obj) of
-      Nothing -> QC.property False
-      Just (_,sol) -> TestLP.checkFeasibility 0.1 bounds constrs sol
+   case LP.solve method bounds constrs (dir,obj) of
+      (LP.ModelStatusOptimal, Just (_,sol)) ->
+         TestLP.checkFeasibility 0.1 bounds constrs sol
+      _ -> QC.property False
 :}
 prop> :{
    forAllMethod $ \method ->
    TestLP.forAllOrigin $ \origin ->
    TestLP.forAllProblem origin $ \bounds constrs ->
    QC.forAll (TestLP.genObjective origin) $ \(dir,obj) ->
-   case snd $ LP.solve method bounds constrs (dir,obj) of
-      Nothing -> QC.property False
-      Just (_,sol) ->
+   case LP.solve method bounds constrs (dir,obj) of
+      (LP.ModelStatusOptimal, Just (_,sol)) ->
          QC.forAll (QC.choose (0,1)) $ \lambda ->
          TestLP.checkFeasibility 0.1 bounds constrs $
          TestLP.affineCombination lambda sol (Array.map fromIntegral origin)
+      _ -> QC.property False
 :}
 prop> :{
    forAllMethod $ \method ->
    TestLP.forAllOrigin $ \origin ->
    TestLP.forAllProblem origin $ \bounds constrs ->
    QC.forAll (TestLP.genObjective origin) $ \(dir,obj) ->
-   case snd $ LP.solve method bounds constrs (dir,obj) of
-      Nothing -> QC.property False
-      Just (opt,sol) ->
+   case LP.solve method bounds constrs (dir,obj) of
+      (LP.ModelStatusOptimal, Just (opt,sol)) ->
          QC.forAll (QC.choose (0,1)) $ \lambda ->
             let val = TestLP.scalarProduct obj $
                         TestLP.affineCombination lambda sol $
@@ -200,6 +205,7 @@ prop> :{
                case dir of
                   LP.Minimize -> opt-0.01 <= val
                   LP.Maximize -> opt+0.01 >= val
+      _ -> QC.property False
 :}
 prop> :{
    forAllMethod $ \method ->
@@ -220,9 +226,10 @@ prop> :{
    TestLP.forAllOrigin $ \origin ->
    TestLP.forAllProblem origin $ \bounds constrs ->
    QC.forAll (TestLP.genObjective origin) $ \(_dir,obj) ->
-   case (snd $ LP.solve method bounds constrs (LP.Minimize,obj),
-         snd $ LP.solve method bounds constrs (LP.Maximize,obj)) of
-      (Just (optMin,_), Just (optMax,_)) ->
+   case (LP.solve method bounds constrs (LP.Minimize,obj),
+         LP.solve method bounds constrs (LP.Maximize,obj)) of
+      ((LP.ModelStatusOptimal, Just (optMin,_)),
+       (LP.ModelStatusOptimal, Just (optMax,_))) ->
          QC.counterexample (show (optMin, optMax)) $ optMin <= optMax + 0.01
       _ -> QC.property False
 :}
@@ -232,9 +239,10 @@ prop> :{
    TestLP.forAllProblem origin $ \bounds allConstrs ->
    QC.forAll (QC.sublistOf allConstrs) $ \someConstrs ->
    QC.forAll (TestLP.genObjective origin) $ \(dir,obj) ->
-   case (snd $ LP.solve method bounds allConstrs (dir,obj),
-         snd $ LP.solve method bounds someConstrs (dir,obj)) of
-      (Just (optAll,_), Just (optSome,_)) ->
+   case (LP.solve method bounds allConstrs (dir,obj),
+         LP.solve method bounds someConstrs (dir,obj)) of
+      ((LP.ModelStatusOptimal, Just (optAll,_)),
+       (LP.ModelStatusOptimal, Just (optSome,_))) ->
          QC.counterexample (show (optAll, optSome)) $
          case dir of
             LP.Minimize -> optAll >= optSome-0.01
@@ -247,9 +255,10 @@ prop> :{
    TestLP.forAllOrigin $ \origin ->
    TestLP.forAllProblem origin $ \bounds constrs ->
    QC.forAll (TestLP.genObjective origin) $ \dirObj ->
-   case (snd $ LP.solve methodA bounds constrs dirObj,
-         snd $ LP.solve methodB bounds constrs dirObj) of
-      (Just (optA,_), Just (optB,_)) ->
+   case (LP.solve methodA bounds constrs dirObj,
+         LP.solve methodB bounds constrs dirObj) of
+      ((LP.ModelStatusOptimal, Just (optA,_)),
+       (LP.ModelStatusOptimal, Just (optB,_))) ->
          QC.counterexample (show (optA, optB)) $
          approxReal 0.01 optA optB
       _ -> QC.property False
@@ -265,24 +274,24 @@ solve = solveWith Priv.getResult
 >>> :{
    case Shape.indexTupleFromShape tripletShape of
       (x,y,z) ->
-         fmap (mapSnd (mapPair (Array.toTuple, Array.toList))) $ snd $
+         mapPoint (mapPair (Array.toTuple, Array.toList)) $
          LP.solveWith
             (liftA2 (,) LP.getObjectiveValue LP.getBasisStatus)
             LP.simplex []
             [[2.*x, 1.*y] <=. 10, [1.*y, (5::Double).*z] <=. 20]
             (LP.Maximize, Array.fromTuple (4,-3,2) :: Array.Array TripletShape Double)
 :}
-Just (28.0,((Highs.basisStatusBasic,Highs.basisStatusLower,Highs.basisStatusBasic),[Highs.basisStatusUpper,Highs.basisStatusUpper]))
+(ModelStatusOptimal,Just (28.0,((Highs.basisStatusBasic,Highs.basisStatusLower,Highs.basisStatusBasic),[Highs.basisStatusUpper,Highs.basisStatusUpper])))
 
 prop> :{
    forAllMethod $ \method ->
    TestLP.forAllOrigin $ \origin ->
    TestLP.forAllProblem origin $ \bounds constrs ->
    QC.forAll (TestLP.genObjective origin) $ \(dir,obj) ->
-   case (snd $ LP.solve method bounds constrs (dir,obj),
-         snd $ LP.solveWith LP.getSolutionVectors
-                  method bounds constrs (dir,obj)) of
-      (Just (_,sol0), Just ((sol1,_),_)) -> sol0 == sol1
+   case (LP.solve method bounds constrs (dir,obj),
+         LP.solveWith LP.getSolutionVectors method bounds constrs (dir,obj)) of
+      ((LP.ModelStatusOptimal, Just (_,sol0)),
+       (LP.ModelStatusOptimal, Just ((sol1,_),_))) -> sol0 == sol1
       _ -> False
 :}
 -}
