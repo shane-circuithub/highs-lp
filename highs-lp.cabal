@@ -1,6 +1,6 @@
 Cabal-Version:    2.2
 Name:             highs-lp
-Version:          0.0.0.1
+Version:          0.0.1
 License:          BSD-3-Clause
 License-File:     LICENSE
 Author:           Henning Thielemann <haskell@henning-thielemann.de>
@@ -44,7 +44,7 @@ Flag debug
   Manual:      True
 
 Source-Repository this
-  Tag:         0.0.0.1
+  Tag:         0.0.1
   Type:        darcs
   Location:    https://hub.darcs.net/thielema/highs-lp/
 
