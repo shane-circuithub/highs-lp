@@ -76,6 +76,7 @@ Library
     Numeric.HiGHS.LP
     Numeric.HiGHS.LP.Monad
     Numeric.HiGHS.LP.Example
+    Numeric.HiGHS.MIP
   Other-Modules:
     Numeric.HiGHS.LP.Enumeration
     Numeric.HiGHS.LP.FFI
