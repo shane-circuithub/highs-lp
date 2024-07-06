@@ -16,6 +16,12 @@ module Numeric.HiGHS.LP (
    Query, Priv.getObjectiveValue,
    Priv.getOptimalVector, Priv.getSolutionVectors,
    Priv.getBasisStatus, Highs.BasisStatus,
+
+   -- * solve mixed integer programming problems
+   solveMixedInteger,
+   Highs.VarType,
+   Highs.varTypeContinuous, Highs.varTypeInteger, Highs.varTypeSemiContinuous,
+   Highs.varTypeSemiInteger, Highs.varTypeImplicitInteger,
    ) where
 
 -- ToDo: extend .* to functions of indices using a type class
@@ -35,6 +41,7 @@ import Numeric.LinearProgramming.Common
 
 import qualified Data.Array.Comfort.Storable as Array
 import qualified Data.Array.Comfort.Shape as Shape
+import Data.Array.Comfort.Storable (Array)
 
 import Control.Monad.IO.Class (liftIO)
 import Control.Exception (bracket)
@@ -330,3 +337,43 @@ solveWith query method bounds constrs (dir,obj) =
          startPtr indexPtr coefficientsPtr
 
       examineStatus query shape model =<< Highs.run model
+
+
+
+solveMixedInteger ::
+   (Shape.Indexed sh, Shape.Index sh ~ ix) =>
+   Array sh Highs.VarType ->
+   Bounds ix -> Constraints Double ix -> (Direction, Objective sh) ->
+   (LPEnum.ModelStatus, Maybe (Double, Array sh Double))
+solveMixedInteger valType bounds constrs (dir,obj) =
+   unsafePerformIO $
+   let shape = Array.shape obj in
+   let numCols = Shape.size shape in
+   let numRows = length constrs in
+
+   runContT $ do
+   valTypePtr <- withBuffer valType
+   objPtr <- withBuffer $ Array.map realToFrac obj
+   (collbPtr,colubPtr) <-
+      storeBounds $ prepareColumnBoundsArrays shape bounds
+   (rowlbPtr,rowubPtr) <- storeBounds $ prepareRowBoundsArrays constrs
+
+   let (coefficients, indices, rowStarts) = prepareConstraints shape constrs
+   (coefficientsPtr, indexPtr, startPtr)
+      <- storeConstraints (coefficients, indices, rowStarts)
+
+   liftIO $ bracket Highs.create Highs.destroy $ \model -> do
+      Debug.initLog model
+      checkStatus $ Highs.passMip model
+         (fromIntegral numCols)
+         (fromIntegral numRows)
+         (fromIntegral $ Shape.size $ Array.shape coefficients)
+         Highs.matrixFormatRowwise
+         (objectiveSense dir)
+         0 objPtr
+         collbPtr colubPtr
+         rowlbPtr rowubPtr
+         startPtr indexPtr coefficientsPtr
+         valTypePtr
+
+      examineStatus Priv.getResult shape model =<< Highs.run model

@@ -134,6 +134,34 @@ instance Storable BasisStatus where
    poke = Store.poke deBasisStatus
 
 
+newtype VarType = VarType {deVarType :: HighsInt}
+
+varTypeContinuous, varTypeInteger, varTypeSemiContinuous,
+   varTypeSemiInteger, varTypeImplicitInteger :: VarType
+
+varTypeContinuous      = VarType (#const kHighsVarTypeContinuous)
+varTypeInteger         = VarType (#const kHighsVarTypeInteger)
+varTypeSemiContinuous  = VarType (#const kHighsVarTypeSemiContinuous)
+varTypeSemiInteger     = VarType (#const kHighsVarTypeSemiInteger)
+varTypeImplicitInteger = VarType (#const kHighsVarTypeImplicitInteger)
+
+instance Show VarType where
+   show (VarType status) =
+      case status of
+         (#const kHighsVarTypeContinuous)      -> "Highs.varTypeContinuous"
+         (#const kHighsVarTypeInteger)         -> "Highs.varTypeInteger"
+         (#const kHighsVarTypeSemiContinuous)  -> "Highs.varTypeSemiContinuous"
+         (#const kHighsVarTypeSemiInteger)     -> "Highs.varTypeSemiInteger"
+         (#const kHighsVarTypeImplicitInteger) -> "Highs.varTypeImplicitInteger"
+         _ -> "(VarType " ++ show status ++ ")"
+
+instance Storable VarType where
+   sizeOf = Store.sizeOf deVarType
+   alignment = Store.alignment deVarType
+   peek = Store.peek VarType
+   poke = Store.poke deVarType
+
+
 foreign import ccall "Highs_lpCall"
    lpCall ::
       HighsInt -> HighsInt ->
@@ -147,6 +175,21 @@ foreign import ccall "Highs_lpCall"
       Ptr CDouble -> Ptr CDouble ->
       Ptr BasisStatus ->
       Ptr BasisStatus ->
+      Ptr ModelStatus ->
+      IO Status
+
+
+foreign import ccall "Highs_mipCall"
+   mipCall ::
+      HighsInt -> HighsInt ->
+      HighsInt -> MatrixFormat ->
+      ObjSense ->
+      CDouble -> Ptr CDouble ->
+      Ptr CDouble -> Ptr CDouble ->
+      Ptr CDouble -> Ptr CDouble ->
+      Ptr HighsInt -> Ptr HighsInt -> Ptr CDouble ->
+      Ptr VarType ->
+      Ptr CDouble -> Ptr CDouble ->
       Ptr ModelStatus ->
       IO Status
 
@@ -172,6 +215,19 @@ foreign import ccall "Highs_passLp"
       Ptr CDouble -> Ptr CDouble ->
       Ptr CDouble -> Ptr CDouble ->
       Ptr HighsInt -> Ptr HighsInt -> Ptr CDouble ->
+      IO Status
+
+foreign import ccall "Highs_passMip"
+   passMip ::
+      Ptr Highs ->
+      HighsInt -> HighsInt ->
+      HighsInt -> MatrixFormat ->
+      ObjSense ->
+      CDouble -> Ptr CDouble ->
+      Ptr CDouble -> Ptr CDouble ->
+      Ptr CDouble -> Ptr CDouble ->
+      Ptr HighsInt -> Ptr HighsInt -> Ptr CDouble ->
+      Ptr VarType ->
       IO Status
 
 foreign import ccall "Highs_getSolution"
