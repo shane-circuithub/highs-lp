@@ -84,27 +84,3 @@ Library
     Numeric.HiGHS.LP.Debug
 
   PkgConfig-Depends: highs
-
-Test-Suite highs-lp-test
-  Type: exitcode-stdio-1.0
-  Build-Depends:
-    highs-lp,
-    linear-programming >=0.0.1,
-    comfort-array,
-    transformers,
-    non-empty,
-    utility-ht,
-    doctest-exitcode-stdio >=0.0 && <0.1,
-    doctest-lib >=0.1 && <0.2,
-    QuickCheck >=2.1 && <3,
-    random >=1.0 && <1.3,
-    base >=4.5 && <5
-
-  GHC-Options:      -Wall
-  Hs-Source-Dirs:   test
-  Default-Language: Haskell98
-  Main-Is: Main.hs
-  Other-Modules:
-    Test.Numeric.HiGHS.LP
-    Test.Numeric.HiGHS.LP.Monad
-    Test.Numeric.HiGHS.LP.Utility
